@@ -601,7 +601,7 @@ def _leaf_line_end(leaf: Leaf) -> int:
         return leaf.lineno
     else:
         # Leaf nodes like multiline strings can occupy multiple lines.
-        return leaf.lineno + str(leaf).count("\n")
+        return leaf.lineno + leaf.value.count("\n")
 
 
 def _get_line_range(node_or_nodes: LN | list[LN]) -> set[int]:

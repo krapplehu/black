@@ -2928,6 +2928,71 @@ class BlackTestCase(BlackBaseTestCase):
             == "x = 1\n"
         )
 
+    def test_line_ranges_does_not_overcount_prefix_newlines(self) -> None:
+        # Line 8 (`x=1`) is outside the `if` clause (lines 1-6), whose closing `)`
+        # has 4 prefix newlines from the trailing comments inside the parentheses.
+        source_clause = (
+            "if a: (\n    1+2\n    # c1\n    # c2\n    # c3\n)\nelse:\n    x=1\n"
+        )
+        expected_clause = (
+            "if a: (\n    1+2\n    # c1\n    # c2\n    # c3\n)\nelse:\n    x = 1\n"
+        )
+        formatted_clause = black.format_str(
+            source_clause, mode=black.FileMode(), lines=[(8, 8)]
+        )
+        assert formatted_clause == expected_clause
+        assert (
+            black.format_str(formatted_clause, mode=black.FileMode(), lines=[(8, 8)])
+            == expected_clause
+        )
+
+        # Line 10 (`w=4`) is outside `def foo()` (lines 1-6), whose DEDENT leaf
+        # carries the trailing `#bad comment` lines in its prefix.
+        source_dedent = (
+            "def foo():\n"
+            "  x=1\n"
+            "  #bad comment 1\n"
+            "  #bad comment 2\n"
+            "  #bad comment 3\n"
+            "  #bad comment 4\n"
+            "\n"
+            "y=2\n"
+            "z=3\n"
+            "w=4\n"
+        )
+        expected_dedent = (
+            "def foo():\n"
+            "  x=1\n"
+            "  #bad comment 1\n"
+            "  #bad comment 2\n"
+            "  #bad comment 3\n"
+            "  #bad comment 4\n"
+            "\n"
+            "y=2\n"
+            "z=3\n"
+            "w = 4\n"
+        )
+        formatted_dedent = black.format_str(
+            source_dedent, mode=black.FileMode(), lines=[(10, 10)]
+        )
+        assert formatted_dedent == expected_dedent
+        assert (
+            black.format_str(formatted_dedent, mode=black.FileMode(), lines=[(10, 10)])
+            == expected_dedent
+        )
+
+        # Multiline string value newlines are still counted, while backslash
+        # continuation newlines in its prefix are not.
+        source_multiline = 'if a: \\\n\\\n"""\nhello\n"""\nelse:\n    x=1\n'
+        assert (
+            black.format_str(source_multiline, mode=black.FileMode(), lines=[(7, 7)])
+            == 'if a: \\\n\\\n"""\nhello\n"""\nelse:\n    x = 1\n'
+        )
+        assert (
+            black.format_str(source_multiline, mode=black.FileMode(), lines=[(4, 4)])
+            == 'if a:\n    """\n    hello\n    """\nelse:\n    x=1\n'
+        )
+
     def test_line_ranges_with_multiple_sources(self) -> None:
         with TemporaryDirectory() as workspace:
             test1_file = Path(workspace) / "test1.py"
